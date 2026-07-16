@@ -1,0 +1,97 @@
+      REPORT ZYESCLS1
+NO STANDARD PAGE HEADING
+       LINE-SIZE 500
+       LINE-COUNT  21(3)
+       MESSAGE-ID ZTPB11A_MSGCLASS.
+
+*declarations
+    TYPES : BEGIN OF TYPE1,
+             KUNNR TYPE VBAK-KUNNR,
+             VBELN TYPE VBAK-VBELN,
+             ERDAT TYPE VBAK-ERDAT,
+             WAERK TYPE VBAK-WAERK,
+             NETWR TYPE VBAK-NETWR,
+            END OF TYPE1.
+*   Sales internal table with default work area
+    DATA  : ITAB TYPE TYPE1 OCCURS 1 WITH HEADER LINE.
+
+    DATA    VKUNNR TYPE KNA1-KUNNR.
+
+    DATA :  STOTAL TYPE VBAK-NETWR,
+            GTOTAL TYPE VBAK-NETWR.
+
+*Input
+    SELECTION-SCREEN BEGIN OF BLOCK B1 WITH FRAME TITLE T1.
+          SELECT-OPTIONS : CUSTOMER FOR VKUNNR OBLIGATORY.
+    SELECTION-SCREEN END OF BLOCK B1.
+    INITIALIZATION.
+    T1 = 'Sales Classical Report'.
+
+*Process
+    START-OF-SELECTION.
+       PERFORM SUBR_OPENSQL.
+*Page Headings
+    TOP-OF-PAGE.
+      WRITE:/5 'Date : ' , SY-DATUM COLOR 4 ,
+              ' Time : ' , SY-TIMLO COLOR 4 ,
+            75 'Page No' , SY-PAGNO COLOR 4 .
+      SKIP. WRITE:/25 'Sold to Party Sales Order List' COLOR 7.
+      ULINE.
+      WRITE:/10 'Order No'  COLOR 6, 25 'Order Date'  , 40 'Currency' COLOR 5,
+             60 'Net Value' COLOR 3.
+      ULINE.
+
+    END-OF-PAGE.
+      ULINE AT /70(15).
+      WRITE:/70 '|' , 72 'End of Page' COLOR 7 , 84 '|'.
+      ULINE AT /70(15).
+
+*Output
+    END-OF-SELECTION.
+       CASE SY-SUBRC.
+         WHEN 0.
+           PERFORM SUBR_OUTPUT.
+         WHEN 4.
+           MESSAGE S001.
+       ENDCASE.
+
+*get sold to party Sales
+FORM SUBR_OPENSQL.
+    SELECT KUNNR VBELN ERDAT WAERK NETWR
+           INTO TABLE ITAB
+           FROM VBAK
+           WHERE KUNNR IN CUSTOMER.
+ENDFORM.
+
+*Output : Sold to party Sales list
+FORM SUBR_OUTPUT.
+   DATA PREVKUNNR TYPE VBAK-VBELN.
+   SORT ITAB BY KUNNR.
+*  read sales
+   LOOP AT ITAB.
+
+      AT NEW KUNNR.
+         WRITE:/5 'Sold to Party  ' COLOR 4 , ITAB-KUNNR COLOR 6.
+      ENDAT.
+
+*     Print sold to party sales
+      WRITE:/10 ITAB-VBELN COLOR 6, 25 ITAB-ERDAT , 40 ITAB-WAERK COLOR 5,
+             60 ITAB-NETWR COLOR 3.
+
+      MOVE ITAB-KUNNR TO PREVKUNNR.
+      ADD ITAB-NETWR TO STOTAL.
+
+*     display sold to party sales total
+      AT END OF KUNNR.
+         WRITE:/15 'Sold to party ' , PREVKUNNR , ' Sales total' , 60 STOTAL COLOR 3.
+         ADD STOTAL TO GTOTAL.
+         STOTAL = 0.  "for next sold to party sales total calculate
+         NEW-PAGE.    "skip current page print next page of Sold to party sales
+      ENDAT.
+*     end of Sales print Grand total
+      AT LAST.
+         WRITE:/15 'All sales order Grand total' COLOR 5 , 60 GTOTAL COLOR 3.
+      ENDAT.
+
+   ENDLOOP.
+ENDFORM.
